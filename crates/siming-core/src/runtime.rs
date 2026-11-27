@@ -859,6 +859,14 @@ mod tests {
 
         let bundle =
             compile_runtime(&manifest, std::slice::from_ref(&dialogue), &resources).unwrap();
+        let comment = "等待宿主处理\n然后继续";
+        dialogue.nodes[1].comment = Some(comment.to_owned());
+        let source = serde_json::to_string(&dialogue).unwrap();
+        let reopened = parse_dialogue_document(&source).unwrap();
+        assert_eq!(reopened.nodes[1].comment.as_deref(), Some(comment));
+        let with_comment = compile_runtime(&manifest, &[reopened], &resources).unwrap();
+        assert_eq!(bundle.project, with_comment.project);
+        assert_eq!(bundle.locales, with_comment.locales);
         let node = &bundle.project.dialogues[&dialogue.id].nodes[&empty_id];
         assert!(matches!(node, RuntimeNode::Empty(empty) if empty.next == end_id));
         let mut json = serde_json::to_value(node).unwrap();

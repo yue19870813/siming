@@ -153,6 +153,9 @@ const DialogueNodeCard = memo(function DialogueNodeCard({
         <small title={node.key}>{node.alias?.trim() || node.key}</small>
       </header>
       <div className="flow-node-content">
+        {node.type === "empty" && node.comment?.trim() && (
+          <p className="empty-node-comment">{node.comment}</p>
+        )}
         {node.type === "dialogue" && (
           <div className="dialogue-node-content">
             <CharacterAvatar

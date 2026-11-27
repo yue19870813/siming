@@ -47,6 +47,7 @@ export type DialogueNode = {
   id: string;
   key: string;
   alias?: string;
+  comment?: string;
   type: NodeType;
   position: { x: number; y: number };
   data: DialogueNodeData;

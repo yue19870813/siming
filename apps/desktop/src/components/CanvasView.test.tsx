@@ -4,6 +4,7 @@ import { createDemoProject, createNode } from "../model/demo";
 import { nodeDropEvent } from "../lib/nodeDrag";
 import { useEditorStore } from "../store/editorStore";
 import { CanvasView } from "./CanvasView";
+import { Inspector } from "./Inspector";
 import { Sidebar } from "./Sidebar";
 import { centeredNodePosition, nodePositionAtPoint } from "./canvasGeometry";
 
@@ -178,6 +179,34 @@ describe("CanvasView palette drop", () => {
       "title",
       "line-welcome",
     );
+  });
+
+  test("shows and clears a multiline empty node comment from the inspector", () => {
+    const state = useEditorStore.getState();
+    state.addNode("empty", { x: 100, y: 100 });
+    const { container } = render(
+      <>
+        <CanvasView />
+        <Inspector width={320} onResizeBy={vi.fn()} onResizeStart={vi.fn()} />
+      </>,
+    );
+    const input = screen.getByLabelText("注释");
+    const content = container.querySelector(
+      ".flow-node--empty .flow-node-content",
+    );
+    const comment = "等待宿主处理\n然后继续";
+
+    fireEvent.change(input, { target: { value: comment } });
+    expect(content?.textContent).toBe(comment);
+    expect(
+      useEditorStore.getState().project.dialogues[0].nodes.at(-1)?.comment,
+    ).toBe(comment);
+
+    fireEvent.change(input, { target: { value: "" } });
+    expect(content?.textContent).toBe("");
+    expect(
+      useEditorStore.getState().project.dialogues[0].nodes.at(-1)?.comment,
+    ).toBeUndefined();
   });
 
   test("shows variable target and value in variable event nodes", () => {

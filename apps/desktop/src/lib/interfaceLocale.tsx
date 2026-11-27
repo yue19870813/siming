@@ -4,6 +4,8 @@ import type { SystemSettings } from "../model/types";
 type InterfaceLocale = SystemSettings["interfaceLocale"];
 
 const english = new Map<string, string>([
+  ["注释", "Comment"],
+  ["修改节点注释", "Edit node comment"],
   [
     "当前Siming客户端版本过低，无法打开当前项目",
     "This project requires a newer version of Siming.",

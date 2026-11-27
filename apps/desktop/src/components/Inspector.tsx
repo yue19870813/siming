@@ -297,6 +297,19 @@ function NodeInspector({
             />
           </Field>
         )}
+        {node.type === "empty" && (
+          <Field label="注释">
+            <textarea
+              rows={3}
+              value={node.comment ?? ""}
+              onChange={(event) =>
+                update((draft) => {
+                  draft.comment = event.target.value || undefined;
+                }, "修改节点注释")
+              }
+            />
+          </Field>
+        )}
         <div className="inspector-field">
           <span>标签</span>
           <div className="tag-picker">

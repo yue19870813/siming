@@ -200,6 +200,9 @@
         "alias": {
           "type": "string"
         },
+        "comment": {
+          "type": "string"
+        },
         "type": {
           "enum": ["start", "dialogue", "choice", "condition", "event", "end", "empty"]
         },

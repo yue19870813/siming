@@ -2188,6 +2188,19 @@ html.is-dragging-node * {
   -webkit-line-clamp: 3;
 }
 
+.flow-node--empty .flow-node-content {
+  display: grid;
+  align-items: center;
+}
+
+.flow-node-content .empty-node-comment {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .flow-node-content code {
   color: var(--text);
   white-space: normal;
