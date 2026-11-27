@@ -2,7 +2,7 @@
 
 Siming is a cross-platform dialogue editor for games and interactive narratives. It organizes dialogue, choices, conditions, variables, and business events as visual story graphs, then compiles projects into engine-independent runtime data for Unity, Unreal Engine, or a custom host.
 
-![Siming Logo](./docs/assets/brand/siming-logo-light.png)
+<img src="./apps/desktop/assets/app-icon.svg" alt="Siming Logo" width="128">
 
 > This repository contains the desktop editor, Rust core and CLI, runtime data contracts, and C# / Unity 6 SDK.
 
