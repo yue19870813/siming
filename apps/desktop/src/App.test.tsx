@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 import {
   act,
   fireEvent,
@@ -29,9 +30,12 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
   openUrl,
 }));
 
+vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn() }));
+
 beforeEach(() => {
   vi.mocked(invoke).mockReset();
   vi.mocked(open).mockReset();
+  vi.mocked(check).mockReset();
   openUrl.mockReset();
   Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
   localStorage.clear();
@@ -262,6 +266,88 @@ test("opening a project remembers it for the next startup", async () => {
       }),
     ),
   );
+});
+
+test.each(["manual", "startup"])(
+  "offers a direct update when an incompatible project fails to open (%s)",
+  async (entry) => {
+    const rootPath = "/tmp/newer-siming-project";
+    Object.defineProperty(window, "__TAURI_INTERNALS__", {
+      configurable: true,
+      value: {},
+    });
+    vi.mocked(open).mockResolvedValue(rootPath);
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === "read_system_settings") {
+        return {
+          theme: "dark",
+          interfaceLocale: "zh-CN",
+          restoreLastProject: true,
+          lastProjectPath: entry === "startup" ? rootPath : null,
+        } as never;
+      }
+      if (command === "open_project") {
+        throw { code: "PROJECT_CLIENT_TOO_OLD", message: "unknown node type" };
+      }
+      return undefined as never;
+    });
+    const download = vi.fn(async () => {});
+    vi.mocked(check).mockResolvedValue({
+      version: "9.0.0",
+      close: vi.fn(async () => {}),
+      download,
+    } as unknown as Update);
+
+    render(<App />);
+    if (entry === "manual") {
+      fireEvent.click(await screen.findByRole("button", { name: "打开项目" }));
+    }
+    expect(
+      await screen.findByText("当前Siming客户端版本过低，无法打开当前项目"),
+    ).toBeVisible();
+    expect(useEditorStore.getState().projectLoaded).toBe(false);
+    expect(invoke).not.toHaveBeenCalledWith(
+      "write_system_settings",
+      expect.anything(),
+    );
+    const shortcut = screen.getByRole("button", { name: "快捷更新" });
+    fireEvent.click(shortcut);
+    fireEvent.click(await screen.findByRole("button", { name: "下载更新" }));
+    await screen.findByRole("button", { name: "安装并重启" });
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+    fireEvent.click(shortcut);
+    expect(screen.getByRole("button", { name: "安装并重启" })).toBeVisible();
+    expect(check).toHaveBeenCalledOnce();
+    expect(download).toHaveBeenCalledOnce();
+  },
+);
+
+test("an ordinary project read error keeps its detail without offering an update", async () => {
+  Object.defineProperty(window, "__TAURI_INTERNALS__", {
+    configurable: true,
+    value: {},
+  });
+  vi.mocked(open).mockResolvedValue("/tmp/invalid-siming-project");
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "read_system_settings") {
+      return {
+        theme: "dark",
+        interfaceLocale: "zh-CN",
+        restoreLastProject: false,
+      } as never;
+    }
+    if (command === "open_project") {
+      throw {
+        code: "PROJECT_STORAGE_ERROR",
+        message: "project JSON is invalid",
+      };
+    }
+    return undefined as never;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "打开项目" }));
+  expect(await screen.findByText("project JSON is invalid")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "快捷更新" })).toBeNull();
 });
 
 test("new project details are confirmed in an in-app dialog", () => {

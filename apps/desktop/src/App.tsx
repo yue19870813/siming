@@ -18,7 +18,7 @@ import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
 import { TableView } from "./components/TableView";
 import { TopBar } from "./components/TopBar";
-import { UpdateProvider } from "./components/UpdateControl";
+import { UpdateControl, UpdateProvider } from "./components/UpdateControl";
 import { WelcomeView } from "./components/WelcomeView";
 import {
   WorkbenchPanel,
@@ -66,6 +66,8 @@ const defaultSettings: SystemSettings = {
   projectExportDirectories: {},
 };
 
+const projectClientTooOldNotice = "当前Siming客户端版本过低，无法打开当前项目";
+
 type PanelLayoutStyle = CSSProperties & {
   "--sidebar-width": string;
   "--inspector-width": string;
@@ -98,6 +100,7 @@ function AppContent() {
   );
   const sourceDraft = useEditorStore((state) => state.sourceDraft);
   const notice = useEditorStore((state) => state.notice);
+  const updateRequired = notice === projectClientTooOldNotice;
   const setProject = useEditorStore((state) => state.setProject);
   const setActivity = useEditorStore((state) => state.setActivity);
   const busy = useEditorStore((state) => state.busy);
@@ -191,11 +194,15 @@ function AppContent() {
           await writeSystemSettings(nextSettings);
         }
       } catch (error) {
-        const nextSettings = { ...loadedSettings, lastProjectPath: null };
-        settingsRef.current = nextSettings;
-        setSettings(nextSettings);
-        await writeSystemSettings(nextSettings).catch(() => undefined);
-        setNotice(`无法打开上次项目：${errorMessage(error)}`);
+        if (errorCode(error) === "PROJECT_CLIENT_TOO_OLD") {
+          setNotice(projectClientTooOldNotice);
+        } else {
+          const nextSettings = { ...loadedSettings, lastProjectPath: null };
+          settingsRef.current = nextSettings;
+          setSettings(nextSettings);
+          await writeSystemSettings(nextSettings).catch(() => undefined);
+          setNotice(`无法打开上次项目：${errorMessage(error)}`);
+        }
       } finally {
         setBusy(false);
         setStartupReady(true);
@@ -395,7 +402,11 @@ function AppContent() {
       }
       await rememberLastProject(snapshot.rootPath);
     } catch (error) {
-      setNotice(errorMessage(error));
+      setNotice(
+        errorCode(error) === "PROJECT_CLIENT_TOO_OLD"
+          ? projectClientTooOldNotice
+          : errorMessage(error),
+      );
     } finally {
       setBusy(false);
     }
@@ -646,6 +657,7 @@ function AppContent() {
         <InterfaceLocaleEffect locale={settings.interfaceLocale} />
         <WelcomeView
           notice={notice}
+          noticeAction={updateRequired && <UpdateControl shortcut />}
           busy={busy}
           onNew={handleNew}
           onOpen={handleOpen}
@@ -745,6 +757,7 @@ function AppContent() {
             <WelcomeView
               projectName={project.manifest.name}
               notice={notice}
+              noticeAction={updateRequired && <UpdateControl shortcut />}
               busy={busy}
               onNew={handleNew}
               onOpen={handleOpen}
@@ -809,7 +822,12 @@ function AppContent() {
         )}
       </div>
       <footer className="statusbar">
-        <span>{notice}</span>
+        <div className="statusbar-notice">
+          <span>{notice}</span>
+          {activity !== "welcome" && updateRequired && (
+            <UpdateControl shortcut />
+          )}
+        </div>
         <span>
           {project.rootPath || "IN-MEMORY"} · Schema v
           {project.manifest.schemaVersion}

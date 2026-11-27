@@ -157,17 +157,17 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function UpdateControl() {
+export function UpdateControl({ shortcut = false }: { shortcut?: boolean }) {
   const session = useContext(UpdateContext);
   const [version, setVersion] = useState("");
   const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
-    if (isTauri())
+    if (!shortcut && isTauri())
       void getVersion()
         .then(setVersion)
         .catch(() => {});
-  }, []);
+  }, [shortcut]);
 
   if (!session) throw new Error("UpdateControl requires an UpdateProvider");
   const { release, phase, message, downloaded, total, canCheck } = session;
@@ -177,47 +177,66 @@ export function UpdateControl() {
 
   return (
     <>
-      <div className="about-detail-row">
-        <dt>应用版本</dt>
-        <dd className="update-control">
-          <span className="update-version">
-            {version ? `v${version}` : "—"}
-          </span>
-          <button
-            className="button button--ghost"
-            disabled={!isTauri() || !canCheck}
-            onClick={() => void session.checkUpdate()}
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            {phase === "checking" ? "正在检查…" : "检查更新"}
-          </button>
-          {canView && (
+      {shortcut ? (
+        <button
+          type="button"
+          className="update-shortcut"
+          disabled={!isTauri()}
+          onClick={() => {
+            setShowDetails(true);
+            if (!canView && canCheck) void session.checkUpdate();
+          }}
+        >
+          <RefreshCw size={12} aria-hidden="true" /> 快捷更新
+        </button>
+      ) : (
+        <div className="about-detail-row">
+          <dt>应用版本</dt>
+          <dd className="update-control">
+            <span className="update-version">
+              {version ? `v${version}` : "—"}
+            </span>
             <button
               className="button button--ghost"
-              onClick={() => setShowDetails(true)}
+              disabled={!isTauri() || !canCheck}
+              onClick={() => void session.checkUpdate()}
             >
-              查看更新
+              <RefreshCw size={15} aria-hidden="true" />
+              {phase === "checking" ? "正在检查…" : "检查更新"}
             </button>
-          )}
-          {!showDetails && (phase === "downloading" || message) && (
-            <span role="status">
-              {phase === "downloading" ? "正在下载更新…" : message}
-            </span>
-          )}
-          {!isTauri() && <span>请在桌面应用中检查更新。</span>}
-        </dd>
-      </div>
+            {canView && (
+              <button
+                className="button button--ghost"
+                onClick={() => setShowDetails(true)}
+              >
+                查看更新
+              </button>
+            )}
+            {!showDetails && (phase === "downloading" || message) && (
+              <span role="status">
+                {phase === "downloading" ? "正在下载更新…" : message}
+              </span>
+            )}
+            {!isTauri() && <span>请在桌面应用中检查更新。</span>}
+          </dd>
+        </div>
+      )}
       {showDetails && (
         <Modal
-          title={`更新司命至 v${release?.version ?? ""}`}
+          title={release ? `更新司命至 v${release.version}` : "检查更新"}
           onClose={() => {
             if (canClose) setShowDetails(false);
           }}
         >
-          <p>更新来源：GitHub 最新正式 Release。安装时应用将退出并重启。</p>
-          <pre className="update-notes">
-            {release?.body || "此版本未提供更新说明。"}
-          </pre>
+          {release && (
+            <>
+              <p>更新来源：GitHub 最新正式 Release。安装时应用将退出并重启。</p>
+              <pre className="update-notes">
+                {release.body || "此版本未提供更新说明。"}
+              </pre>
+            </>
+          )}
+          {phase === "checking" && <p role="status">正在检查…</p>}
           {phase === "downloading" && (
             <div role="status">
               <progress
@@ -235,6 +254,9 @@ export function UpdateControl() {
             <button disabled={!canClose} onClick={() => setShowDetails(false)}>
               关闭
             </button>
+            {phase === "error" && (
+              <button onClick={() => void session.checkUpdate()}>重试</button>
+            )}
             {phase === "available" && (
               <button onClick={() => void session.download()}>下载更新</button>
             )}

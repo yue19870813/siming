@@ -4,6 +4,14 @@ import type { SystemSettings } from "../model/types";
 type InterfaceLocale = SystemSettings["interfaceLocale"];
 
 const english = new Map<string, string>([
+  [
+    "当前Siming客户端版本过低，无法打开当前项目",
+    "This project requires a newer version of Siming.",
+  ],
+  ["快捷更新", "Quick Update"],
+  ["检查更新", "Check for Updates"],
+  ["正在检查…", "Checking…"],
+  ["重试", "Retry"],
   ["分支模式", "Branch mode"],
   ["布尔判断（TRUE / FALSE）", "Boolean (TRUE / FALSE)"],
   ["枚举分支（Switch / Case）", "Switch / Case"],

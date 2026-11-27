@@ -34,6 +34,9 @@ impl From<siming_storage::StorageError> for CommandError {
                 true,
             );
         }
+        if matches!(error, siming_storage::StorageError::IncompatibleProject(_)) {
+            return Self::new("PROJECT_CLIENT_TOO_OLD", error, true);
+        }
         Self::new("PROJECT_STORAGE_ERROR", error, true)
     }
 }

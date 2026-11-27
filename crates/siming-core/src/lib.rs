@@ -10,6 +10,7 @@ mod runtime;
 pub use runtime::*;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const MAX_SOURCE_SCHEMA_VERSION: u32 = 2;
 mod rich_text;
 pub use rich_text::*;
 pub type LocalizedText = BTreeMap<String, String>;
@@ -468,9 +469,9 @@ pub fn validate_editable_project(
     dialogues: &[DialogueDocument],
 ) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    if !(1..=2).contains(&manifest.schema_version)
+    if !(1..=MAX_SOURCE_SCHEMA_VERSION).contains(&manifest.schema_version)
         || dialogues.iter().any(|dialogue| {
-            !(1..=2).contains(&dialogue.schema_version)
+            !(1..=MAX_SOURCE_SCHEMA_VERSION).contains(&dialogue.schema_version)
                 || dialogue.schema_version > manifest.schema_version
         })
     {

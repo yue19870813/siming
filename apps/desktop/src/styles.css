@@ -1319,6 +1319,7 @@ textarea {
 .welcome-footer {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 20px;
   color: var(--faint);
@@ -3570,6 +3571,29 @@ html.is-dragging-node * {
 .statusbar span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.statusbar-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.update-shortcut {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--primary-hover);
+  background: var(--panel);
+}
+
+.update-shortcut:not(:disabled):hover {
+  border-color: var(--primary-hover);
 }
 
 html[data-theme="light"] .data-view {

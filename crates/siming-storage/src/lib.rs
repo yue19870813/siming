@@ -3,8 +3,9 @@
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use siming_core::{
-    DialogueDocument, DialogueIndexEntry, Edge, ExportFormat, ExportLayout, Node, NodeType,
-    Position, ProjectManifest, ProjectPaths, ProjectResources, validate_editable_project,
+    DialogueDocument, DialogueIndexEntry, Edge, ExportFormat, ExportLayout,
+    MAX_SOURCE_SCHEMA_VERSION, Node, NodeType, Position, ProjectManifest, ProjectPaths,
+    ProjectResources, validate_editable_project,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -59,6 +60,8 @@ pub enum StorageError {
     ProjectNotFound(String),
     #[error("project contains invalid editable data: {0}")]
     InvalidProject(String),
+    #[error("project requires a newer Siming client: {0}")]
+    IncompatibleProject(String),
     #[error("project changed outside Siming since it was opened")]
     ExternalChange { expected: String, actual: String },
     #[error("filesystem operation failed: {0}")]
@@ -214,13 +217,21 @@ pub fn open_project(root: &Path) -> StorageResult<ProjectSnapshot> {
         ));
     }
 
-    let mut manifest: ProjectManifest = read_json(&manifest_path)?;
+    let mut manifest = read_project_source(
+        &manifest_path,
+        |manifest: &ProjectManifest| manifest.schema_version,
+        false,
+    )?;
     let dialogues = manifest
         .dialogues
         .iter_mut()
         .map(|entry| {
             let path = resolve_project_path(&root, &entry.path)?;
-            let dialogue = read_json(&path)?;
+            let dialogue = read_project_source(
+                &path,
+                |dialogue: &DialogueDocument| dialogue.schema_version,
+                true,
+            )?;
             if entry.created_at_unix_ms.is_none() {
                 entry.created_at_unix_ms = fs::metadata(&path)
                     .and_then(|metadata| metadata.created())
@@ -794,6 +805,49 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> StorageResult<T> {
     Ok(serde_json::from_slice(&fs::read(path)?)?)
 }
 
+fn read_project_source<T: DeserializeOwned>(
+    path: &Path,
+    schema_version: impl FnOnce(&T) -> u32,
+    dialogue: bool,
+) -> StorageResult<T> {
+    let bytes = fs::read(path)?;
+    let incompatible =
+        |detail| StorageError::IncompatibleProject(format!("{}: {detail}", path.display()));
+    let error = match serde_json::from_slice::<T>(&bytes) {
+        Ok(source) => {
+            let version = schema_version(&source);
+            if version > MAX_SOURCE_SCHEMA_VERSION {
+                return Err(incompatible(format!("source schema v{version}")));
+            }
+            return Ok(source);
+        }
+        Err(error) => error,
+    };
+    if !error.is_data() {
+        return Err(error.into());
+    }
+    let Ok(source) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return Err(error.into());
+    };
+    if let Some(version) = source["schemaVersion"]
+        .as_u64()
+        .filter(|version| *version > u64::from(MAX_SOURCE_SCHEMA_VERSION))
+    {
+        return Err(incompatible(format!("source schema v{version}")));
+    }
+    let unknown_kind = source["nodes"]
+        .as_array()
+        .filter(|_| dialogue)
+        .into_iter()
+        .flatten()
+        .filter_map(|node| node.get("type").filter(|kind| kind.is_string()))
+        .find(|kind| NodeType::deserialize(*kind).is_err());
+    if let Some(kind) = unknown_kind {
+        return Err(incompatible(format!("unknown node type {kind}")));
+    }
+    Err(error.into())
+}
+
 fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> StorageResult<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -1026,6 +1080,38 @@ mod tests {
             normalize_project_relative_path(Path::new("../outside.json")),
             Err(StorageError::EscapesProject)
         ));
+    }
+
+    #[test]
+    fn opening_a_project_distinguishes_incompatible_source_from_invalid_json() {
+        let root = std::env::temp_dir().join(format!("siming-storage-{}", Uuid::new_v4()));
+        let snapshot = create_project(&root, "兼容性测试", "zh-CN").unwrap();
+        let dialogue_path = root.join(&snapshot.manifest.dialogues[0].path);
+        let mut dialogue: serde_json::Value = read_json(&dialogue_path).unwrap();
+
+        dialogue["nodes"][1]["type"] = serde_json::json!("future-node");
+        write_json_atomic(&dialogue_path, &dialogue).unwrap();
+        assert!(matches!(
+            open_project(&root),
+            Err(StorageError::IncompatibleProject(detail)) if detail.contains("future-node")
+        ));
+
+        dialogue["nodes"][1]["type"] = serde_json::json!(42);
+        write_json_atomic(&dialogue_path, &dialogue).unwrap();
+        assert!(matches!(open_project(&root), Err(StorageError::Json(_))));
+
+        fs::write(&dialogue_path, "{\"nodes\":[").unwrap();
+        assert!(matches!(open_project(&root), Err(StorageError::Json(_))));
+
+        let manifest_path = root.join(PROJECT_FILE);
+        let mut manifest = snapshot.manifest;
+        manifest.schema_version = MAX_SOURCE_SCHEMA_VERSION + 1;
+        write_json_atomic(&manifest_path, &manifest).unwrap();
+        assert!(matches!(
+            open_project(&root),
+            Err(StorageError::IncompatibleProject(detail)) if detail.contains("source schema")
+        ));
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

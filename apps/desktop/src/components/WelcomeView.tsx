@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Braces,
@@ -14,6 +14,7 @@ const repositoryUrl = "https://github.com/yue19870813/siming";
 export function WelcomeView({
   projectName,
   notice,
+  noticeAction,
   busy,
   onNew,
   onOpen,
@@ -24,6 +25,7 @@ export function WelcomeView({
 }: {
   projectName?: string;
   notice: string;
+  noticeAction?: ReactNode;
   busy: boolean;
   onNew: () => void;
   onOpen: () => void;
@@ -117,6 +119,7 @@ export function WelcomeView({
           ) : (
             <span>{notice}</span>
           )}
+          {noticeAction}
         </footer>
       </div>
       {newProjectRootPath && onCreateNew && onCancelNew && (
