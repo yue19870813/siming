@@ -7,8 +7,8 @@ import {
   useState,
 } from "react";
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
-import { relaunch } from "@tauri-apps/plugin-process";
 import { isTauri } from "../lib/projectApi";
 import { hasInvalidHostDraft } from "../lib/hostDraftGuard";
 import { useEditorStore } from "../store/editorStore";
@@ -121,7 +121,7 @@ function useUpdateSession() {
       await update.current.install();
       setPhase("installed");
       setMessage("更新已安装，正在重启。若未自动重启，请手动退出后重新打开。");
-      await relaunch();
+      await invoke("restart_after_update");
     } catch (error) {
       setMessage(
         `安装或重启失败：${String(error)}。请重新启动应用确认版本，或稍后重试。`,

@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { check, type Update } from "@tauri-apps/plugin-updater";
-import { relaunch } from "@tauri-apps/plugin-process";
+import { invoke } from "@tauri-apps/api/core";
 import { hasInvalidHostDraft } from "../lib/hostDraftGuard";
 import { useEditorStore } from "../store/editorStore";
 import { UpdateControl, UpdateProvider } from "./UpdateControl";
@@ -16,7 +16,7 @@ vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn(async () => "0.1.2"),
 }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn() }));
-vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("../lib/hostDraftGuard", () => ({
   hasInvalidHostDraft: vi.fn(() => false),
 }));
@@ -87,16 +87,24 @@ test.each(["dirty", "sourceDraftDirty", "hostDraft"])(
     fireEvent.click(screen.getByRole("button", { name: "安装并重启" }));
     expect(await screen.findByText(/存在未保存的项目/)).toBeInTheDocument();
     expect(update.install).not.toHaveBeenCalled();
-    expect(relaunch).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
   },
 );
 
 test("downloads before installing and only relaunches after successful installation", async () => {
+  let finishInstall!: () => void;
+  vi.mocked(update.install).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishInstall = resolve;
+    }),
+  );
   await downloadUpdate();
   expect(update.install).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "安装并重启" }));
-  await waitFor(() => expect(relaunch).toHaveBeenCalledOnce());
   expect(update.install).toHaveBeenCalledOnce();
+  expect(invoke).not.toHaveBeenCalled();
+  await act(async () => finishInstall());
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("restart_after_update");
 });
 
 test("reopens a downloaded update without discarding it or checking again", async () => {
@@ -170,7 +178,7 @@ test("install failure does not restart and can be retried", async () => {
   expect(
     await screen.findByText(/安装或重启失败.*permission denied/),
   ).toBeInTheDocument();
-  expect(relaunch).not.toHaveBeenCalled();
+  expect(invoke).not.toHaveBeenCalled();
   expect(
     screen.getByRole("button", { name: "安装并重启" }),
   ).toBeInTheDocument();

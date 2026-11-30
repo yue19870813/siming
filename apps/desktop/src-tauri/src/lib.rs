@@ -7,6 +7,8 @@ use std::{
 };
 use tauri::Manager;
 
+mod update_restart;
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CommandError {
@@ -379,7 +381,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             core_version,
             create_project,
@@ -399,7 +400,8 @@ pub fn run() {
             read_recovery_snapshot_at,
             clear_recovery_snapshot,
             read_system_settings,
-            write_system_settings
+            write_system_settings,
+            update_restart::restart_after_update
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Siming desktop application");
