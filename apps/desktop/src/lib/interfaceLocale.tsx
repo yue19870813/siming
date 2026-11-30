@@ -145,6 +145,12 @@ const english = new Map<string, string>([
   ["查找类型", "Find mode"],
   ["查找对话文本…", "Find dialogue text…"],
   ["输入文本片段查找匹配节点。", "Enter text to find matching nodes."],
+  ["消息/事件", "Events"],
+  ["查找消息或事件名称…", "Find messages or events…"],
+  [
+    "输入宿主消息名或业务事件名称、Key。",
+    "Enter a host message name or a business event name or key.",
+  ],
   ["选择角色…", "Choose a character…"],
   ["按角色查找", "Find by character"],
   [

@@ -41,7 +41,7 @@ import { CharacterAvatar } from "./CharacterAvatar";
 import { centeredNodePosition, nodePositionAtPoint } from "./canvasGeometry";
 import { alignNodeCenters } from "./canvasAlignment";
 import { getCanvasViewport, saveCanvasViewport } from "./canvasViewport";
-import { findMatchingNodeIds } from "./canvasFind";
+import { findMatchingNodeIds, isCanvasFindActive } from "./canvasFind";
 import {
   getCanvasFrames,
   saveCanvasFrames,
@@ -578,10 +578,9 @@ export function CanvasView({
       findMode,
       findQuery,
       findSpeakerKey,
+      project.resources.events,
     );
-    const findActive =
-      (findMode === "text" && Boolean(findQuery.trim())) ||
-      (findMode === "speaker" && findSpeakerKey !== null);
+    const findActive = isCanvasFindActive(findMode, findQuery, findSpeakerKey);
     const canvasSelection = new Set(
       selectionDialogueId.current === dialogueId
         ? selectedNodeIdsFromStore
@@ -647,6 +646,7 @@ export function CanvasView({
     dialogue,
     locale,
     project.resources.characters,
+    project.resources.events,
     project.resources.tags,
     project.rootPath,
     project.manifest.defaultLocale,

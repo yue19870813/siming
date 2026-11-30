@@ -764,9 +764,17 @@ textarea {
 }
 
 .search-mode button {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 5px 6px;
+  padding: 5px 0;
+  overflow: hidden;
+  font-size: var(--ui-font-11, 11px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-mode button:last-child {
+  flex-shrink: 0;
 }
 
 .search-select-field {
@@ -1078,6 +1086,46 @@ textarea {
 .search-results button small {
   color: var(--faint);
   font-size: var(--ui-font-10, 10px);
+}
+
+.search-results .event-search-result {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  gap: 3px 8px;
+  padding: 8px 9px;
+  line-height: 1.35;
+}
+
+.event-search-result strong,
+.event-search-result code,
+.event-search-result small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-results .event-search-result span {
+  grid-row: auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--muted);
+  background: var(--panel-raised);
+  white-space: nowrap;
+}
+
+.event-search-result code,
+.event-search-result small {
+  grid-column: 1 / -1;
+}
+
+.event-search-result code {
+  color: var(--primary-hover);
+  font-size: var(--ui-font-11, 11px);
+}
+
+.search-results .event-search-result small {
+  color: var(--muted);
 }
 
 .activity-summary {

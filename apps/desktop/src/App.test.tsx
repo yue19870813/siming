@@ -7,11 +7,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
 import { WelcomeView } from "./components/WelcomeView";
-import { createDemoProject } from "./model/demo";
+import { createDemoProject, createNode } from "./model/demo";
 import { useEditorStore } from "./store/editorStore";
 
 const { openUrl } = vi.hoisted(() => ({
@@ -637,6 +638,63 @@ test("text and character find list matching nodes and keep canvas highlights act
   );
   await waitFor(() =>
     expect(document.documentElement.dataset.theme).toBe("dark"),
+  );
+});
+
+test("message and event find highlights matching nodes and navigates across dialogues", async () => {
+  const project = createDemoProject();
+  const first = project.dialogues[0];
+  const event = createNode("event", { x: 720, y: 360 });
+  event.key = "advance-scene";
+  first.nodes.push(event);
+  first.nodes[0].data.hostEvents = [{ name: "story.prepare", payload: {} }];
+
+  const other = createDemoProject().dialogues[0];
+  other.key = "other";
+  other.name = "另一段对话";
+  other.nodes[0].data.hostEvents = [{ name: "story.sync", payload: {} }];
+  project.dialogues.push(other);
+  project.manifest.dialogues.push({
+    id: other.id,
+    key: other.key,
+    path: "dialogues/other.json",
+  });
+  useEditorStore.getState().setProject(project);
+  render(<App />);
+
+  fireEvent.click(screen.getByRole("button", { name: "项目搜索" }));
+  fireEvent.click(screen.getByRole("button", { name: "消息/事件" }));
+  const input = screen.getByPlaceholderText("查找消息或事件名称…");
+  const highlights = () =>
+    document.querySelectorAll(".flow-node.is-find-match");
+
+  fireEvent.change(input, { target: { value: "PORTRAIT" } });
+  expect(highlights()).toHaveLength(1);
+  expect(
+    within(highlights()[0] as HTMLElement).getByText("line-welcome"),
+  ).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: "推进剧情" } });
+  expect(highlights()).toHaveLength(1);
+  expect(
+    within(highlights()[0] as HTMLElement).getByText("advance-scene"),
+  ).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: "story." } });
+  expect(highlights()).toHaveLength(2);
+  const result = screen.getByRole("button", { name: /story\.sync/ });
+  fireEvent.click(result);
+  await waitFor(() => expect(highlights()).toHaveLength(1));
+  expect(useEditorStore.getState().selectedDialogueId).toBe(other.id);
+  expect(useEditorStore.getState().selectedNodeId).toBe(other.nodes[0].id);
+  expect(
+    within(highlights()[0] as HTMLElement).getByText("story.sync"),
+  ).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: " " } });
+  expect(highlights()).toHaveLength(0);
+  expect(document.querySelectorAll(".flow-node.is-find-dimmed")).toHaveLength(
+    0,
   );
 });
 

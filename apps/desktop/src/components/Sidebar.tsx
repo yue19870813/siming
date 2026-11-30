@@ -34,7 +34,13 @@ import {
 } from "../lib/nodeDrag";
 import { dialogueHasMissingTranslation } from "../model/i18n";
 import type { Activity, NodeType } from "../model/types";
-import { findMatchingNodeIds, nodeSearchText } from "./canvasFind";
+import {
+  findMatchingNodeIds,
+  isCanvasFindActive,
+  matchingNodeEventNames,
+  nodeSearchText,
+  normalizeFindText,
+} from "./canvasFind";
 import { useEditorStore } from "../store/editorStore";
 
 const appIconUrl = new URL("../../assets/app-icon.svg", import.meta.url).href;
@@ -627,14 +633,14 @@ function SearchPanel() {
     });
   }, [project, projectQuery]);
   const nodeResults = useMemo(() => {
-    if (mode === "text" && !findQuery.trim()) return [];
-    if (mode === "speaker" && speakerKey === null) return [];
+    if (!isCanvasFindActive(mode, findQuery, speakerKey)) return [];
     return project.dialogues.flatMap((dialogue) => {
       const matchingIds = findMatchingNodeIds(
         dialogue.nodes,
         mode,
         findQuery,
         speakerKey,
+        project.resources.events,
       );
       return dialogue.nodes
         .filter((node) => matchingIds.has(node.id))
@@ -642,6 +648,8 @@ function SearchPanel() {
     });
   }, [project, mode, findQuery, speakerKey]);
   const characters = project.resources.characters;
+  const isEventFind = mode === "event";
+  const eventNeedle = isEventFind ? normalizeFindText(findQuery) : "";
 
   return (
     <>
@@ -669,6 +677,7 @@ function SearchPanel() {
             ["project", "项目"],
             ["text", "文本"],
             ["speaker", "角色"],
+            ["event", "消息/事件"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -676,6 +685,7 @@ function SearchPanel() {
             type="button"
             className={mode === id ? "is-active" : undefined}
             aria-pressed={mode === id}
+            title={label}
             onClick={() => {
               setCanvasFind({ mode: id });
             }}
@@ -717,7 +727,7 @@ function SearchPanel() {
           </div>
         </>
       )}
-      {mode === "text" && (
+      {(mode === "text" || isEventFind) && (
         <>
           <label className="search-field">
             <Search size={13} />
@@ -725,29 +735,75 @@ function SearchPanel() {
               autoFocus
               value={findQuery}
               onChange={(event) => setCanvasFind({ query: event.target.value })}
-              placeholder="查找对话文本…"
+              placeholder={
+                isEventFind ? "查找消息或事件名称…" : "查找对话文本…"
+              }
             />
           </label>
           <div className="search-results">
-            {!findQuery.trim() && <p>输入文本片段查找匹配节点。</p>}
+            {!findQuery.trim() && (
+              <p>
+                {isEventFind
+                  ? "输入宿主消息名或业务事件名称、Key。"
+                  : "输入文本片段查找匹配节点。"}
+              </p>
+            )}
             {findQuery.trim() && nodeResults.length === 0 && (
               <p>没有匹配结果。</p>
             )}
-            {nodeResults.map(({ dialogue, node }) => (
-              <button
-                key={`${dialogue.id}-${node.id}`}
-                onClick={() => {
-                  setSelectedDialogue(dialogue.id);
-                  setSelectedNode(node.id);
-                }}
-              >
-                <span>{node.type}</span>
-                <strong>{node.alias?.trim() || node.key}</strong>
-                <small title={nodeSearchText(node)}>
-                  {dialogue.name} · {nodeSearchText(node).slice(0, 60)}
-                </small>
-              </button>
-            ))}
+            {nodeResults.map(({ dialogue, node }) => {
+              const summary = isEventFind
+                ? matchingNodeEventNames(
+                    node,
+                    eventNeedle,
+                    project.resources.events,
+                  ).join(" · ")
+                : nodeSearchText(node);
+              return (
+                <button
+                  key={`${dialogue.id}-${node.id}`}
+                  className={isEventFind ? "event-search-result" : undefined}
+                  onClick={() => {
+                    setSelectedDialogue(dialogue.id);
+                    const state = useEditorStore.getState();
+                    if (
+                      state.selectedDialogueId !== dialogue.id ||
+                      state.viewMode !== "canvas"
+                    )
+                      return;
+                    setSelectedNode(node.id);
+                    if (
+                      isEventFind &&
+                      useEditorStore.getState().selectedNodeId === node.id
+                    ) {
+                      state.requestCanvasNodeFocus(dialogue.id, node.id);
+                    }
+                  }}
+                >
+                  {isEventFind ? (
+                    <>
+                      <strong title={node.key}>
+                        {node.alias?.trim() || node.key}
+                      </strong>
+                      <span>
+                        {nodePalette.find((item) => item.type === node.type)
+                          ?.label ?? node.type}
+                      </span>
+                      <code title={summary}>{summary}</code>
+                      <small title={dialogue.name}>{dialogue.name}</small>
+                    </>
+                  ) : (
+                    <>
+                      <span>{node.type}</span>
+                      <strong>{node.alias?.trim() || node.key}</strong>
+                      <small title={summary}>
+                        {dialogue.name} · {summary.slice(0, 60)}
+                      </small>
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </>
       )}

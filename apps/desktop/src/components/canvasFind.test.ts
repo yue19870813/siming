@@ -38,3 +38,29 @@ test("speaker find matches character keys and narrator dialogue nodes", () => {
     findMatchingNodeIds([first, second, condition], "speaker", "", ""),
   ).toEqual(new Set([second.id]));
 });
+
+test("event find checks every message name and event key without matching payloads", () => {
+  const empty = createNode("empty", { x: 0, y: 0 });
+  empty.data.hostEvents = [
+    { name: "ui.show", payload: { label: "payload-only" } },
+    { name: "ui.hide", payload: {} },
+    { name: "inventory.refresh", payload: {} },
+  ];
+  const event = createNode("event", { x: 0, y: 0 });
+  event.data.event = "variable.set";
+  event.data.params = { key: "payload-only" };
+  const nodes = [empty, event];
+
+  expect(findMatchingNodeIds(nodes, "event", "  INVENTORY ", null)).toEqual(
+    new Set([empty.id]),
+  );
+  expect(findMatchingNodeIds(nodes, "event", "variable.set", null)).toEqual(
+    new Set([event.id]),
+  );
+  expect(findMatchingNodeIds(nodes, "event", "设置变量", null)).toEqual(
+    new Set([event.id]),
+  );
+  expect(findMatchingNodeIds(nodes, "event", "payload-only", null).size).toBe(
+    0,
+  );
+});
