@@ -1037,6 +1037,113 @@ test("command copy and paste duplicates the selected canvas node", async () => {
   expect(state.notice).toMatch(/^已粘贴节点：/);
 });
 
+test("Alt and Option number shortcuts add canvas nodes in palette order", async () => {
+  openTestProject();
+  const insertionPosition = { x: 400, y: 260 };
+  useEditorStore.getState().setCanvasInsertionPosition(insertionPosition);
+  render(<App />);
+  await act(async () => {});
+  const initialCount =
+    useEditorStore.getState().project.dialogues[0].nodes.length;
+  const types = [
+    "dialogue",
+    "choice",
+    "condition",
+    "event",
+    "empty",
+    "start",
+    "end",
+  ];
+
+  fireEvent.keyDown(window, { key: "¡", code: "Digit1", altKey: true });
+  const added = useEditorStore.getState();
+  const dialogueNode = added.project.dialogues[0].nodes.at(-1)!;
+  expect(dialogueNode).toMatchObject({
+    type: "dialogue",
+    position: insertionPosition,
+  });
+  expect(added.selectedNodeId).toBe(dialogueNode.id);
+  expect(added.selectedNodeIds).toEqual([dialogueNode.id]);
+  expect(
+    screen.getByRole("button", { name: "对话 角色或旁白" }),
+  ).toHaveAttribute("aria-keyshortcuts", "Alt+1");
+  fireEvent.keyDown(window, {
+    key: "¡",
+    code: "Digit1",
+    altKey: true,
+    repeat: true,
+  });
+  expect(useEditorStore.getState().project.dialogues[0].nodes).toHaveLength(
+    initialCount + 1,
+  );
+  fireEvent.keyDown(window, { key: "z", metaKey: true });
+  expect(useEditorStore.getState().project.dialogues[0].nodes).toHaveLength(
+    initialCount,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "项目搜索" }));
+  for (let digit = 1; digit <= types.length; digit += 1) {
+    fireEvent.keyDown(window, {
+      key: String(digit),
+      code: `Digit${digit}`,
+      altKey: true,
+    });
+  }
+  expect(
+    useEditorStore
+      .getState()
+      .project.dialogues[0].nodes.slice(initialCount)
+      .map(({ type }) => type),
+  ).toEqual(types);
+});
+
+test("node shortcuts are ignored while editing, in dialogs, and outside the canvas", async () => {
+  openTestProject();
+  const { container } = render(
+    <>
+      <App />
+      <div role="textbox" contentEditable />
+      <select aria-label="Test select" />
+    </>,
+  );
+  await act(async () => {});
+  const initialCount =
+    useEditorStore.getState().project.dialogues[0].nodes.length;
+  const shortcut = { key: "1", code: "Digit1", altKey: true };
+
+  fireEvent.keyDown(screen.getByPlaceholderText("搜索对话、路径…"), shortcut);
+  fireEvent.keyDown(
+    screen.getByRole("combobox", { name: "Test select" }),
+    shortcut,
+  );
+  fireEvent.keyDown(
+    container.querySelector('[contenteditable="true"]')!,
+    shortcut,
+  );
+  fireEvent.keyDown(window, { ...shortcut, isComposing: true });
+  fireEvent.keyDown(window, { ...shortcut, ctrlKey: true });
+  fireEvent.keyDown(window, { ...shortcut, code: "Numpad1" });
+
+  const modal = document.createElement("div");
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  document.body.append(modal);
+  try {
+    fireEvent.keyDown(window, shortcut);
+  } finally {
+    modal.remove();
+  }
+
+  fireEvent.click(screen.getByRole("button", { name: "表格" }));
+  fireEvent.keyDown(window, shortcut);
+  fireEvent.click(screen.getByRole("button", { name: "画布" }));
+  fireEvent.click(screen.getByRole("button", { name: "欢迎页" }));
+  fireEvent.keyDown(window, shortcut);
+  expect(useEditorStore.getState().project.dialogues[0].nodes).toHaveLength(
+    initialCount,
+  );
+});
+
 test("command save keeps the second dialogue and edit history selected", async () => {
   const project = createDemoProject();
   project.rootPath = "/tmp/save-selected-dialogue";

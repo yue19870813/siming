@@ -39,6 +39,7 @@ import {
   writeSystemSettings,
 } from "./lib/projectApi";
 import { InterfaceLocaleEffect } from "./lib/interfaceLocale";
+import { nodePalette } from "./lib/nodePalette";
 import { beginPanelResize, clampPanelSize } from "./lib/panelResize";
 import type {
   ExportFormat,
@@ -279,7 +280,6 @@ function AppContent() {
     };
     const keydown = (event: KeyboardEvent) => {
       const command = event.metaKey || event.ctrlKey;
-      if (!command) return;
       if (event.defaultPrevented) return;
       const target = event.target;
       if (target instanceof Element && target.closest('[role="dialog"]'))
@@ -288,6 +288,34 @@ function AppContent() {
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         (target instanceof HTMLElement && target.isContentEditable);
+      if (event.altKey && !command && !event.shiftKey) {
+        const item = nodePalette.find(
+          ({ shortcut }) => event.code === `Digit${shortcut}`,
+        );
+        if (
+          !item ||
+          editingText ||
+          event.isComposing ||
+          (target instanceof Element &&
+            target.closest('select, [role="textbox"]')) ||
+          document.querySelector('[aria-modal="true"]')
+        )
+          return;
+        const state = useEditorStore.getState();
+        if (
+          !state.projectLoaded ||
+          state.viewMode !== "canvas" ||
+          (state.activity !== "project" && state.activity !== "search") ||
+          !state.project.dialogues.some(
+            (dialogue) => dialogue.id === state.selectedDialogueId,
+          )
+        )
+          return;
+        event.preventDefault();
+        if (!event.repeat) state.addNode(item.type);
+        return;
+      }
+      if (!command) return;
       if (!editingText && event.key.toLowerCase() === "c" && projectLoaded) {
         event.preventDefault();
         copySelectedNode();
